@@ -1,0 +1,24 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply font-body text-slate-900 antialiased;
+  }
+  ::selection {
+    @apply bg-sky-200 text-sky-950;
+  }
+}
+
+@layer utilities {
+  .font-heading {
+    font-family: 'Unbounded', sans-serif;
+  }
+  .font-body {
+    font-family: 'DM Sans', system-ui, sans-serif;
+  }
+}

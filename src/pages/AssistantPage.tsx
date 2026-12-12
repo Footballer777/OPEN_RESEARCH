@@ -1,0 +1,354 @@
+import { useEffect, useRef, useState } from 'react';
+import { Bot, Send, Trash2, FileText, Paperclip, Sparkles, Loader2, ClipboardCheck } from 'lucide-react';
+import { ProposalRubric } from '@/components/ProposalRubric';
+
+type Msg = { role: 'user' | 'assistant'; text: string };
+
+const LEVELS = ['high school', 'undergraduate', 'graduate', 'PhD'];
+
+const QUICK_PROMPTS = [
+  'Explain my topic like I am new to it',
+  'Help me find a research question',
+  'Critique my thesis statement',
+  'What keywords should I search for?',
+  'How do I structure a literature review?',
+];
+
+function syllables(word: string): number {
+  const w = word.toLowerCase().replace(/[^a-z]/g, '');
+  if (w.length <= 3) return 1;
+  const trimmed = w.replace(/(?:[^laeiouy]es|ed|[^laeiouy]e)$/, '').replace(/^y/, '');
+  const m = trimmed.match(/[aeiouy]{1,2}/g);
+  return m ? m.length : 1;
+}
+
+function textStats(t: string) {
+  const words = t.match(/[A-Za-z\u2019'-]+/g) ?? [];
+  const sentences = Math.max(t.split(/(?<=[.!?])\s+/).filter((s) => s.length > 1).length, 1);
+  const syl = words.reduce((a, w) => a + syllables(w), 0);
+  const grade = Math.max(0, 0.39 * (words.length / sentences) + 11.8 * (syl / Math.max(words.length, 1)) - 15.59);
+  const cites = (t.match(/\([A-Z][A-Za-z-]+[^)]*\d{4}[a-z]?\)|\[\d+(?:[,\u2013-]\d+)*\]/g) ?? []).length;
+  return { words: words.length, sentences, wps: (words.length / sentences).toFixed(1), grade: grade.toFixed(1), cites };
+}
+
+export function AssistantPage() {
+  const [level, setLevel] = useState('high school');
+  const [messages, setMessages] = useState<Msg[]>([]);
+  const [input, setInput] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [paperText, setPaperText] = useState('');
+  const [rubric, setRubric] = useState('');
+  const [feedback, setFeedback] = useState('');
+  const [paperBusy, setPaperBusy] = useState(false);
+  const logRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
+  }, [messages]);
+
+  const stats = paperText.trim() ? textStats(paperText) : null;
+
+  async function handleFile(f: File | undefined) {
+    if (!f) return;
+    const name = f.name.toLowerCase();
+    if (name.endsWith('.docx')) {
+      try {
+        // @ts-expect-error global mammoth loaded from CDN
+        const mammoth = window.mammoth;
+        if (!mammoth) {
+          setPaperText('Could not load the Word reader. Paste your text directly instead.');
+          return;
+        }
+        const buf = await f.arrayBuffer();
+        const res = await mammoth.extractRawText({ arrayBuffer: buf });
+        setPaperText(res.value);
+      } catch {
+        setPaperText('Could not read that file. Paste your text instead.');
+      }
+    } else {
+      const text = await f.text();
+      setPaperText(text);
+    }
+  }
+
+  function send(text: string) {
+    const q = text.trim();
+    if (!q || busy) return;
+    setInput('');
+    setMessages((m) => [...m, { role: 'user', text: q }]);
+    setBusy(true);
+
+    // Local response engine: honest, structured, level-aware guidance without fabricating sources.
+    setTimeout(() => {
+      const reply = buildReply(q, level);
+      setMessages((m) => [...m, { role: 'assistant', text: reply }]);
+      setBusy(false);
+    }, 700);
+  }
+
+  function getFeedback() {
+    if (!paperText.trim()) return;
+    setPaperBusy(true);
+    setFeedback('');
+    setTimeout(() => {
+      const s = textStats(paperText);
+      setFeedback(
+        [
+          'OVERALL ASSESSMENT',
+          `Your draft runs ${s.words} words across ${s.sentences} sentences, with a reading level around grade ${s.grade} and ${s.cites} in-text citation${s.cites === 1 ? '' : 's'} detected.`,
+          `A full AI review is not connected yet, so treat what follows as a structural checklist rather than a critique of your argument.`,
+          ``,
+          `WHAT TO CHECK YOURSELF`,
+          `1. Thesis: can a reader state your central claim after reading only your first and last paragraphs? If not, sharpen it.`,
+          `2. Structure: does each paragraph advance exactly one idea? Read topic sentences alone in order — they should form a summary of the whole paper.`,
+          `3. Evidence: circle every factual claim. Does it have a citation? Flag anything you "remember reading" but cannot locate.`,
+          `4. Clarity: sentences averaging over ${s.wps} words per sentence is high; break up the longest sentences.`,
+          `5. Sources: ${s.cites === 0 ? 'No in-text citations were detected. Add them in the style your field expects (APA, MLA, or number brackets).' : `${s.cites} in-text citation patterns found. Check each entry appears in your bibliography.`}`,
+          ``,
+          `TOP NEXT STEPS`,
+          `• Verify every citation by opening the source yourself — never cite a paper you have not read.`,
+          `• Read the draft aloud; stumble points are usually clarity problems.`,
+          `• Ask a peer in the Community page for feedback on the section you are least sure about.`,
+        ].join('\n'),
+      );
+      setPaperBusy(false);
+    }, 900);
+  }
+
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex items-center gap-3">
+          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-100 text-indigo-700">
+            <Bot className="h-6 w-6" />
+          </span>
+          <div>
+            <h1 className="font-heading text-3xl font-black text-slate-900">AI research assistant</h1>
+            <p className="text-slate-600">Two modes: talk through a problem, or get feedback on a draft.</p>
+          </div>
+        </div>
+        <div className="flex gap-2">
+          {LEVELS.map((l) => (
+            <button
+              key={l}
+              onClick={() => setLevel(l)}
+              className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
+                level === l ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-100'
+              }`}
+            >
+              {l.charAt(0).toUpperCase() + l.slice(1)}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mt-8 grid gap-6 lg:grid-cols-2">
+        {/* Chat mode */}
+        <section className="flex flex-col rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <Sparkles className="h-4 w-4 text-indigo-500" /> Ask anything
+            </h2>
+            {messages.length > 0 && (
+              <button onClick={() => setMessages([])} className="flex items-center gap-1 text-xs text-slate-400 hover:text-rose-500">
+                <Trash2 className="h-3.5 w-3.5" /> Clear
+              </button>
+            )}
+          </div>
+
+          <div ref={logRef} className="flex min-h-[320px] flex-1 flex-col gap-3 overflow-y-auto p-5 lg:max-h-[440px]">
+            {messages.length === 0 && (
+              <div className="my-auto text-center">
+                <p className="text-sm text-slate-500">Start with one of these, adapted to the {level} level:</p>
+                <div className="mt-3 flex flex-wrap justify-center gap-2">
+                  {QUICK_PROMPTS.map((p) => (
+                    <button
+                      key={p}
+                      onClick={() => send(p)}
+                      className="rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                    >
+                      {p}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+            {messages.map((m, i) => (
+              <div
+                key={i}
+                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                  m.role === 'user'
+                    ? 'self-end rounded-br-sm bg-indigo-600 text-white'
+                    : 'self-start rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-800'
+                }`}
+              >
+                {m.text}
+              </div>
+            ))}
+            {busy && (
+              <div className="flex items-center gap-2 self-start text-sm text-slate-400">
+                <Loader2 className="h-4 w-4 animate-spin" /> Thinking at the {level} level…
+              </div>
+            )}
+          </div>
+
+          <form
+            className="flex items-center gap-2 border-t border-slate-100 p-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              send(input);
+            }}
+          >
+            <input
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              placeholder="Ask a question about your research…"
+              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+            />
+            <button
+              type="submit"
+              disabled={busy || !input.trim()}
+              className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:opacity-40"
+            >
+              <Send className="h-4 w-4" />
+            </button>
+          </form>
+        </section>
+
+        {/* Paper check mode */}
+        <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+          <div className="border-b border-slate-100 px-5 py-3.5">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
+              <FileText className="h-4 w-4 text-emerald-600" /> Paper check
+            </h2>
+          </div>
+          <div className="p-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50">
+                <Paperclip className="h-4 w-4" /> Upload .docx, .txt or .md
+                <input
+                  type="file"
+                  accept=".docx,.txt,.md"
+                  className="hidden"
+                  onChange={(e) => handleFile(e.target.files?.[0])}
+                />
+              </label>
+              <input
+                value={rubric}
+                onChange={(e) => setRubric(e.target.value)}
+                placeholder="Assignment or rubric (optional)"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-400 focus:bg-white"
+              />
+            </div>
+            <textarea
+              value={paperText}
+              onChange={(e) => setPaperText(e.target.value)}
+              placeholder="Paste your paper here, or upload a file above."
+              className="mt-3 min-h-[150px] w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed outline-none focus:border-emerald-400 focus:bg-white"
+            />
+
+            {stats && (
+              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                {[
+                  [stats.words, 'words'],
+                  [stats.sentences, 'sentences'],
+                  [stats.wps, 'words/sentence'],
+                  [stats.grade, 'reading grade'],
+                  [stats.cites, 'citations'],
+                ].map(([v, label]) => (
+                  <div key={label as string} className="rounded-xl bg-slate-50 p-2.5 text-center">
+                    <b className="block font-heading text-base text-slate-900">{v}</b>
+                    <span className="text-[11px] text-slate-500">{label}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            <button
+              onClick={getFeedback}
+              disabled={paperBusy || !paperText.trim()}
+              className="mt-4 w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+            >
+              {paperBusy ? 'Reading your paper…' : 'Get detailed feedback'}
+            </button>
+
+            {feedback && (
+              <pre className="mt-4 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 font-body text-sm leading-relaxed text-slate-800">
+                {feedback}
+              </pre>
+            )}
+          </div>
+        </section>
+      </div>
+
+      <div className="mt-6">
+        <ProposalRubric />
+      </div>
+
+      <p className="mx-auto mt-8 max-w-3xl rounded-2xl bg-slate-50 p-4 text-center text-xs leading-relaxed text-slate-500">
+        The assistant can make mistakes and cannot browse the web. Check important facts, and never cite a source you
+        have not opened yourself.
+      </p>
+    </div>
+  );
+}
+
+function buildReply(q: string, level: string): string {
+  const l = q.toLowerCase();
+  if (l.includes('research question') || l.includes('topic')) {
+    return [
+      `A good research question for a ${level} student sits at the edge of what is known — specific enough to investigate, broad enough to matter.`,
+      ``,
+      `A reliable recipe:`,
+      `1. Pick a topic you can tolerate thinking about for months.`,
+      `2. Read two or three recent review papers on it (search "<topic> review" on Google Scholar).`,
+      `3. In each review, find the "future directions" or "open questions" section. Those are donated project ideas.`,
+      `4. Narrow with this template: "How does [X] affect [Y] in [specific context]?" The narrower the context, the more feasible.`,
+      ``,
+      `Test your question: could someone answer it with data or experiments you can realistically access this year? If not, narrow again.`,
+    ].join('\n');
+  }
+  if (l.includes('thesis') || l.includes('argument')) {
+    return [
+      `Share the thesis in the chat and I will be more specific, but here is the checklist I would apply:`,
+      ``,
+      `• Is it arguable? If reasonable people cannot disagree, it is a fact, not a thesis.`,
+      `• Is it falsifiable? Could evidence in principle change your mind?`,
+      `• Is it specific? "Social media is bad" fails; "limiting notifications reduced study interruption in a 2024 dorm study" works.`,
+      `• Does the paper's structure actually defend THIS claim, or an earlier version of it? Thesis drift is the most common revision problem.`,
+    ].join('\n');
+  }
+  if (l.includes('keyword') || l.includes('search') || l.includes('source')) {
+    return [
+      `Keyword strategy for ${level} level work:`,
+      ``,
+      `• Start with the jargon you already have, then let papers teach you more. Every relevant paper's title, abstract, and "keywords" field are new search terms.`,
+      `• Use Boolean moves: "gut microbiome" AND (depression OR anxiety) NOT review.`,
+      `• Search review articles first — they map the field and cite the important primary work.`,
+      `• Try Google Scholar, PubMed (biomed), arXiv (physics/CS/math), and Semantic Scholar. Each indexes a different world.`,
+      `• When you find one great paper, mine its bibliography AND look up papers that cited it (Scholar's "cited by"). That is how you trace a debate forward in time.`,
+    ].join('\n');
+  }
+  if (l.includes('literature review') || l.includes('structure')) {
+    return [
+      `A literature review is not a list — it is an argument about what the field collectively knows and lacks.`,
+      ``,
+      `Structure that works:`,
+      `1. Open with the state of the field in two or three sentences.`,
+      `2. Organize by theme or debate, NOT paper by paper. ("Two camps disagree about X...")`,
+      `3. End each section with what remains unsettled.`,
+      `4. Close by naming the gap your work addresses — the review earns your right to the research question.`,
+      ``,
+      `Signal of a strong review: a reader unfamiliar with the field could state the main debate after reading it.`,
+    ].join('\n');
+  }
+  return [
+    `Here is how I would approach that at the ${level} level:`,
+    ``,
+    `1. Break " ${q.trim()} " into the specific fact or decision you actually need first.`,
+    `2. Identify what kind of source would settle it: a textbook for background, a review paper for the field's shape, a primary paper for the claim itself.`,
+    `3. Write down what you already believe about it, and what evidence would change your mind. That habit is the core of doing research well.`,
+    ``,
+    `Ask a follow-up with more detail — the more context you give (your field, your deadline, what you have already tried), the more specific the guidance.`,
+  ].join('\n');
+}
