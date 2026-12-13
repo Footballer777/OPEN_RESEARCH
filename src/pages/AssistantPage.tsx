@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Bot, Send, Trash2, FileText, Paperclip, Sparkles, Loader2, ExternalLink, Zap, ShieldQuestion, Link2, Search } from 'lucide-react';
 import { ProposalRubric } from '@/components/ProposalRubric';
 import { findSources, type Source } from '@/lib/sources';
+import { askAI, type ChatTurn } from '@/lib/aiClient';
 import { getTokenUsage, spendTokens, tokensLeft } from '@/lib/tokens';
 
 type Msg = { role: 'user' | 'assistant'; text: string; sources?: Source[] };
@@ -104,7 +105,7 @@ export function AssistantPage() {
     }
   }
 
-  function send(text: string) {
+  async function send(text: string) {
     const q = text.trim();
     if (!q || busy) return;
     if (tokensLeft() <= 0) {
@@ -116,15 +117,18 @@ export function AssistantPage() {
       return;
     }
     setInput('');
+    const history: ChatTurn[] = [...messages, { role: 'user' as const, text: q }].map((m) => ({
+      role: m.role,
+      content: m.text,
+    }));
     setMessages((m) => [...m, { role: 'user', text: q }]);
     setBusy(true);
 
-    setTimeout(() => {
-      const reply = buildReply(q, level);
-      setMessages((m) => [...m, { role: 'assistant', text: reply }]);
-      setUsage(spendTokens(reply.length));
-      setBusy(false);
-    }, 700);
+    const result = await askAI(history, level);
+    const reply = result.reply ?? buildReply(q, level);
+    setMessages((m) => [...m, { role: 'assistant', text: reply }]);
+    setUsage(spendTokens(reply.length));
+    setBusy(false);
   }
 
   async function runSourceSearch() {
@@ -395,15 +399,40 @@ export function AssistantPage() {
 
       <p className="mx-auto mt-8 flex max-w-3xl items-center justify-center gap-2 rounded-2xl bg-slate-50 p-4 text-center text-xs leading-relaxed text-slate-500">
         <ShieldQuestion className="h-4 w-4 shrink-0" />
-        Chat guidance is generated locally and can miss nuance — but every source in a "real sources" result is a
-        genuine page you can open. Read sources yourself before citing.
+        Every source in a "real sources" result is a genuine page you can open. Read sources yourself before citing.
       </p>
     </div>
   );
 }
 
 function buildReply(q: string, level: string): string {
-  const l = q.toLowerCase();
+  const l = q.toLowerCase().trim();
+
+  // Small talk: answer like a person, not a research framework.
+  if (/^(hi|hey|hello|yo|sup|hola|hiya|good (morning|afternoon|evening))\b[\s!.?]*$/.test(l) || /^(hi|hey|hello)\b[\s!.?]*$/.test(l)) {
+    return [
+      `Hey! Good to see you. What are you working on right now?`,
+      ``,
+      `A few things I can jump into with you:`,
+      `• Hunting for a research question or a topic that actually excites you`,
+      `• Finding competitions, programs, or internships that fit your level (${level})`,
+      `• Reviewing a draft, thesis, or proposal you've already started`,
+      ``,
+      `Or just tell me what's on your mind — I'll take it from there.`,
+    ].join('\n');
+  }
+  if (l.includes('how are you') || l.includes('what can you do') || l.includes('who are you') || l.includes('help me') === false && l.includes('help') && l.split(' ').length <= 4) {
+    return [
+      `I'm OPEN's research assistant — think of me as a mentor who's always around.`,
+      ``,
+      `I'm best at: sharpening research questions, planning literature searches, giving feedback on drafts and proposals, and pointing you toward competitions or programs worth your time.`,
+      ``,
+      `What are you trying to move forward?`,
+    ].join('\n');
+  }
+  if (l.includes('thank')) {
+    return `Anytime. Come back when you hit the next snag — that's what I'm here for.`;
+  }
   if (l.includes('research question') || l.includes('topic')) {
     return [
       `A good research question for a ${level} student sits at the edge of what is known — specific enough to investigate, broad enough to matter.`,

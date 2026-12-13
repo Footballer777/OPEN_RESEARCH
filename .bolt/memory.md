@@ -5,7 +5,11 @@
 - **"OPEN"** — a research facilitation platform for students: finding research opportunities, competitions, programs, managing the research workflow, and getting guidance.
 - Multi-page React app (Vite + React): Home, Explore, Opportunities, AI Assistant, Community, Workspace, Mentors.
 - Opportunities hub is the core value: ~150 real listings (competitions, summer programs, internships, journals, camps, fairs — Regeneron STS, ISEF, RSI, Simons, NASA SEES, MIT PRIMES, USACO, Jackson Laboratory, Goldwater Scholarship, NSF GRFP, The Concord Review, John Locke, FIRST Robotics, Earthwatch, etc.) with search/filter (level, field, category, funding), selectivity indicators, real website links, and bookmarkable shortlists.
-- AI Assistant has chat, paper-check (reading-level stats, citation counter), and proposal rubric (8 criteria, 4-point scale, % score + advice on two weakest). Chat now has a **daily token meter** (100,000 tokens/day, resets daily, amber→red usage colors; chat politely blocked at limit) and a **source-finder button** that queries Wikipedia + Semantic Scholar live and lists real, clickable article links — user explicitly wants genuine exact sources, not vague paragraphs. Chat replies themselves are device-generated structured guidance (not a cloud LLM); source finder is the real-links path.
+- AI Assistant has chat, paper-check (reading-level stats, citation counter), and proposal rubric (8 criteria, 4-point scale, % score + advice on two weakest).
+  - **Chat now runs on a real LLM** (GPT-4o-mini via OpenAI) through a secure server function, after the user complained the old canned templates were robotic ("hello" got a research breakdown). Prompted to converse like Claude/ChatGPT/Grok: match energy, remember conversation, short answers to casual questions, deep answers to real research questions. User's research level selection is sent with each message to pitch advice depth.
+  - Graceful fallback if the AI service is unreachable: improved local engine that detects greetings/small talk instead of over-analyzing them.
+  - **Source-finder button** queries Wikipedia + Semantic Scholar live and lists real, clickable article links — user explicitly wants genuine exact sources.
+  - **Daily token meter** (100,000 tokens/day, resets daily, amber→red usage colors, blocked at limit) now tracks real AI usage.
 - Profile pictures: upload at signup, resized client-side, shown on Community posts/comments.
 - Direct messages: "Message" button on every post opens a private chat; Community has a Messages tab with conversation list, unread-count badges, read receipts.
 - Deadline tracking: bookmarked opportunities get a tracked application deadline (date picker modal); Workspace shows countdown tiles (red = past due, amber = within 14 days with "due soon" badge), synced to account.
@@ -32,21 +36,21 @@
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React, Tailwind, lucide-react, `@/` path alias (per `.bolt/prompt`).
-- Backend: Supabase — auth, community posts/votes/comments, **direct messages**, planner tasks, saved opportunities, tracked deadlines, mentor advising requests, **avatar_url on profiles**.
+- Backend: Supabase — auth, community posts/votes/comments, direct messages, planner tasks, saved opportunities, tracked deadlines, mentor advising requests, avatar_url on profiles.
 - Full sign in/sign up required: username, research level, avatar color/photo at signup; all user data syncs to account (no browser-only persistence).
-- Row-level security enforced in Supabase; verified zero security warnings after latest additions.
+- Row-level security enforced in Supabase; verified zero security warnings.
+- **AI chat architecture:** OpenAI GPT-4o-mini called via a server function (API key stored as a server secret — never in client code or memory). No key configured yet; when missing/unreachable, app falls back to an improved local guidance engine with greeting/small-talk detection. Source finder still uses public APIs (Wikipedia, Semantic Scholar) rather than scraping.
 - Funding filter normalizes free-text cost details into four buckets (funding support, pays you, financial aid, free to enter); composes with other filters.
-- Source finder uses public APIs (Wikipedia, Semantic Scholar) rather than scraping; chosen because a backend LLM isn't available — chat stays local/generated.
-- Token limit (100k/day) is an app-enforced meter, not a real LLM billing system.
+- Token limit (100k/day) is an app-enforced meter, now tracking real AI usage.
 - Mentors are seed data only, meant to be replaced with real researchers later.
 - **Deployment (GitHub Pages):** CNAME file present (custom domain), base path defaults to `/`; Vite base configurable via env (`BASE_PATH=/repo-name/` build) for subpath deploys; typecheck and build pass.
 
 ## Open questions & assumptions
 
+- **OpenAI API key not yet added to project secrets** — chat will show an error notice until it is; confirm user adds it and that responses feel natural enough.
 - Is the site served via the custom domain (CNAME) or a `username.github.io/repo-name` subpath? If subpath, wire the repo name into the build permanently.
-- Not click-tested by user yet: DM unread badges (needs two accounts), source-finder output quality, deadline save flow, mentor request modal.
+- Not click-tested by user yet: real-LLM chat quality (new), DM unread badges (needs two accounts), source-finder output quality, deadline save flow, mentor request modal.
 - Funding filter parsing may mislabel unusual cost descriptions.
-- User asked for "Claude/ChatGPT-like" AI; current chat is local generated guidance — may need a real LLM backend eventually to fully satisfy this.
 - Token-limit reset uses daily timestamp — confirm behavior across timezones is acceptable.
 - Mentors are placeholder sample profiles; need real researcher listings eventually.
 - Mentor request statuses exist in DB but no accept/decline workflow described.
