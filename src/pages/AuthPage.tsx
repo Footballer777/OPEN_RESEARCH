@@ -3,10 +3,37 @@ import { supabase } from '@/lib/supabase';
 import { useAuth } from '@/context/AuthContext';
 import { navigate } from '@/components/Link';
 import { Logo } from '@/components/Logo';
-import { Mail, Lock, User as UserIcon, Loader2, FlaskConical, Trophy, Users } from 'lucide-react';
+import { Mail, Lock, User as UserIcon, Loader2, FlaskConical, Trophy, Users, Camera } from 'lucide-react';
 
 const ACCENTS = ['blue', 'green', 'amber', 'rose', 'slate', 'teal'];
 const LEVELS = ['high school', 'undergraduate', 'graduate', 'PhD'];
+
+async function fileToDataUrl(file: File): Promise<string> {
+  // Resize to a small square in-browser so it stores compactly as base64.
+  const img = document.createElement('img');
+  const raw = await new Promise<string>((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result as string);
+    r.onerror = reject;
+    r.readAsDataURL(file);
+  });
+  await new Promise<void>((resolve, reject) => {
+    img.onload = () => resolve();
+    img.onerror = reject;
+    img.src = raw;
+  });
+  const canvas = document.createElement('canvas');
+  const size = 128;
+  canvas.width = size;
+  canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return raw;
+  const scale = Math.max(size / img.width, size / img.height);
+  const w = img.width * scale;
+  const h = img.height * scale;
+  ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+  return canvas.toDataURL('image/jpeg', 0.8);
+}
 
 export function AuthPage({ initialMode = 'signin' }: { initialMode?: 'signin' | 'signup' }) {
   const { refreshProfile } = useAuth();
@@ -17,6 +44,7 @@ export function AuthPage({ initialMode = 'signin' }: { initialMode?: 'signin' | 
   const [displayName, setDisplayName] = useState('');
   const [level, setLevel] = useState('high school');
   const [accent, setAccent] = useState('blue');
+  const [avatarUrl, setAvatarUrl] = useState('');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
@@ -57,6 +85,7 @@ export function AuthPage({ initialMode = 'signin' }: { initialMode?: 'signin' | 
           display_name: displayName.trim() || clean,
           level,
           accent,
+          avatar_url: avatarUrl || null,
         });
         if (profileError) setError('Account created, but setting up your profile failed. You can edit it later.');
         await refreshProfile();
@@ -175,6 +204,34 @@ export function AuthPage({ initialMode = 'signin' }: { initialMode?: 'signin' | 
                       </button>
                     ))}
                   </div>
+                </div>
+
+                <div>
+                  <span className="mb-1.5 block text-xs font-semibold text-slate-600">Profile picture (optional)</span>
+                  <label className="flex w-fit cursor-pointer items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 transition hover:border-sky-300 hover:bg-sky-50">
+                    {avatarUrl ? (
+                      <img src={avatarUrl} alt="Avatar preview" className="h-10 w-10 rounded-full object-cover" />
+                    ) : (
+                      <span className="grid h-10 w-10 place-items-center rounded-full bg-slate-200 text-slate-400">
+                        <Camera className="h-4 w-4" />
+                      </span>
+                    )}
+                    <span className="text-xs font-medium text-slate-600">{avatarUrl ? 'Change photo' : 'Upload a photo'}</span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={async (e) => {
+                        const f = e.target.files?.[0];
+                        if (!f) return;
+                        try {
+                          setAvatarUrl(await fileToDataUrl(f));
+                        } catch {
+                          setError('Could not read that image. Try a different file.');
+                        }
+                      }}
+                    />
+                  </label>
                 </div>
 
                 <div>

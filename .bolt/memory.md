@@ -4,48 +4,52 @@
 
 - **"OPEN"** — a research facilitation platform for students: finding research opportunities, competitions, programs, managing the research workflow, and getting guidance.
 - Multi-page React app (Vite + React): Home, Explore, Opportunities, AI Assistant, Community, Workspace, Mentors.
-- Opportunities hub is the core value: 100+ real listings (competitions, summer programs, internships, journals, camps, fairs — e.g. Regeneron STS, ISEF, RSI, Simons, NASA SEES, USACO, MIT PRIMES, The Concord Review, Zooniverse) with search/filter (level, field, category, funding), selectivity indicators, and bookmarkable shortlists.
-- AI Assistant page has three modes: chat, paper-check (reading-level stats, citation counter), and proposal self-check rubric (8 criteria, 4-point scale, % score with verdict plus targeted advice on the two weakest criteria).
-- Deadline tracking: bookmarked opportunities get a tracked application deadline (date picker modal); Workspace shows an "Application deadlines" panel with day-countdown tiles (red = past due, amber = within 14 days with "due soon" badge), clearable/updatable, synced to account.
-- Mentor Directory: seeded with 12 sample profiles (invented names, realistic expertise across bio, robotics, stats, marine ecology, physics, history, bioinformatics, psychology, etc.); search by name/field/expertise; advising requests via modal with personal message; student sees only their own requests with status.
-- Community feels like Reddit + Instagram: upvote rails, Hot/New/Top sorting, topic tags (Question, Feedback wanted, Showcase, Resource, Opportunity), threaded comments, colored avatars/usernames.
+- Opportunities hub is the core value: ~150 real listings (competitions, summer programs, internships, journals, camps, fairs — Regeneron STS, ISEF, RSI, Simons, NASA SEES, MIT PRIMES, USACO, Jackson Laboratory, Goldwater Scholarship, NSF GRFP, The Concord Review, John Locke, FIRST Robotics, Earthwatch, etc.) with search/filter (level, field, category, funding), selectivity indicators, real website links, and bookmarkable shortlists.
+- AI Assistant has chat, paper-check (reading-level stats, citation counter), and proposal rubric (8 criteria, 4-point scale, % score + advice on two weakest). Chat now has a **daily token meter** (100,000 tokens/day, resets daily, amber→red usage colors; chat politely blocked at limit) and a **source-finder button** that queries Wikipedia + Semantic Scholar live and lists real, clickable article links — user explicitly wants genuine exact sources, not vague paragraphs. Chat replies themselves are device-generated structured guidance (not a cloud LLM); source finder is the real-links path.
+- Profile pictures: upload at signup, resized client-side, shown on Community posts/comments.
+- Direct messages: "Message" button on every post opens a private chat; Community has a Messages tab with conversation list, unread-count badges, read receipts.
+- Deadline tracking: bookmarked opportunities get a tracked application deadline (date picker modal); Workspace shows countdown tiles (red = past due, amber = within 14 days with "due soon" badge), synced to account.
+- Mentor Directory: 12 seeded sample profiles (placeholder names, realistic expertise); search by name/field/expertise; advising requests via modal; students see only their own requests.
+- Community feels like Reddit + Instagram: upvote rails, Hot/New/Top sorting, topic tags, threaded comments, colored avatars/photos.
 - Workspace: planner with overdue/due-soon highlighting, focus timer, bookmarked opportunities, deadline countdowns.
 - User wants it to feel human-crafted, not "AI-made," and distinctly cool/energy-driven.
 
 ## Brand personality & voice
 
-- Identity: sky-blue OPEN branding, carried over from the original site — keep it consistent.
-- Voice implied by user: energetic, ambitious, student-researcher focused ("lock in"), authentic over generic.
+- Identity: sky-blue OPEN branding — keep consistent.
+- Voice: energetic, ambitious, student-researcher focused ("lock in"), authentic over generic.
 
 ## Visual design & UX direction
 
-- Aesthetic per `.bolt/prompt`: beautiful, non-cookie-cutter, production-worthy — avoid template-feel layouts.
-- Sticky top navigation (seven sections incl. Mentors) with footer quick links.
-- Opportunities filter bar: search + dropdowns (level, field, category, funding) that stack/combine; listing rows carry metadata (level, field, selectivity, cost).
-- Deadline UI: countdown tiles with urgency color coding (red/amber) and a "due soon" badge count.
-- Community: colored avatar circles per user; vote rails; tag chips.
-- Rubric UI sits as a third section below the chat and paper-check grid on AI Assistant.
+- Beautiful, non-cookie-cutter, production-worthy (per `.bolt/prompt`); avoid template-feel layouts.
+- Sticky top nav (seven sections incl. Mentors) with footer quick links.
+- Opportunities filter bar: search + stacking dropdowns (level, field, category, funding); listing rows carry metadata.
+- Deadline UI: countdown tiles with red/amber urgency coding and "due soon" badge count.
+- Token meter sits above chat with progressive amber→red fill; source results render as clickable citation list.
+- Community: avatar (photo if uploaded, else colored circle); vote rails; tag chips; tab switcher (Feed/Messages); DM thread view with unread badges.
 - Lucide React for icons/logos (no other icon/UI packages unless necessary).
 
 ## Decisions, constraints & rationale
 
 - Stack: Vite + React, Tailwind, lucide-react, `@/` path alias (per `.bolt/prompt`).
-- Backend: Supabase — auth, community posts/votes/comments, planner tasks, saved opportunities, tracked deadlines, mentor advising requests.
-- Full sign in/sign up required: username, research level, avatar color picked at signup; all user data syncs to account (no browser-only persistence for planner/bookmarks/deadlines).
-- Row-level security enforced in Supabase (users can only edit own posts, votes, tasks, deadlines, mentoring requests); verified zero security warnings.
-- Funding filter classifies free-text cost details into four buckets (funding support, pays you, financial aid, free to enter) via a helper normalizing varied cost strings; composes with other filters.
-- Deadline data captured through an updated save flow on the Opportunities page; OppCard includes the deadline button.
+- Backend: Supabase — auth, community posts/votes/comments, **direct messages**, planner tasks, saved opportunities, tracked deadlines, mentor advising requests, **avatar_url on profiles**.
+- Full sign in/sign up required: username, research level, avatar color/photo at signup; all user data syncs to account (no browser-only persistence).
+- Row-level security enforced in Supabase; verified zero security warnings after latest additions.
+- Funding filter normalizes free-text cost details into four buckets (funding support, pays you, financial aid, free to enter); composes with other filters.
+- Source finder uses public APIs (Wikipedia, Semantic Scholar) rather than scraping; chosen because a backend LLM isn't available — chat stays local/generated.
+- Token limit (100k/day) is an app-enforced meter, not a real LLM billing system.
 - Mentors are seed data only, meant to be replaced with real researchers later.
-- Single-file origin refactored into a proper multi-page app with clean router structure.
-- **Deployment (GitHub Pages):** project contains a CNAME file (custom domain), so base path defaults to `/` — correct for a custom domain since Pages serves from root. Vite base is configurable via env (e.g. `BASE_PATH=/repo-name/` build) to support a `username.github.io/repo-name/` subpath deployment; typecheck and build both pass.
+- **Deployment (GitHub Pages):** CNAME file present (custom domain), base path defaults to `/`; Vite base configurable via env (`BASE_PATH=/repo-name/` build) for subpath deploys; typecheck and build pass.
 
 ## Open questions & assumptions
 
-- Unresolved: is the site served via the custom domain (CNAME) or a `username.github.io/repo-name` subpath? If subpath, wire the repo name into the build permanently.
-- Not yet click-tested in preview: deadline save flow and mentor request modal — user should verify both.
+- Is the site served via the custom domain (CNAME) or a `username.github.io/repo-name` subpath? If subpath, wire the repo name into the build permanently.
+- Not click-tested by user yet: DM unread badges (needs two accounts), source-finder output quality, deadline save flow, mentor request modal.
 - Funding filter parsing may mislabel unusual cost descriptions.
+- User asked for "Claude/ChatGPT-like" AI; current chat is local generated guidance — may need a real LLM backend eventually to fully satisfy this.
+- Token-limit reset uses daily timestamp — confirm behavior across timezones is acceptable.
 - Mentors are placeholder sample profiles; need real researcher listings eventually.
-- Mentor request statuses exist in DB but no explicit status-change workflow (accept/decline) has been described.
-- Moderation/anti-spam for community not yet addressed.
-- No content pipeline for keeping opportunity listings current — may need periodic manual updates or user submissions.
-- Rubric's 8 criteria and thresholds (e.g. 14-day amber window) are heuristic choices; user hasn't validated the scales.
+- Mentor request statuses exist in DB but no accept/decline workflow described.
+- Moderation/anti-spam for community and DMs not yet addressed.
+- No content pipeline for keeping opportunity listings current.
+- Rubric criteria, 14-day amber window, and 100k token cap are heuristic; user hasn't validated them.

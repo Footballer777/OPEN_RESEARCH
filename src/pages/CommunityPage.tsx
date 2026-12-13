@@ -5,7 +5,7 @@ import { Avatar } from '@/components/Avatar';
 import { timeAgo, accentOf } from '@/lib/utils';
 import { Link } from '@/components/Link';
 import {
-  ArrowBigUp, MessageCircle, Send, Users, Feather, Image as ImageIcon, Flame, Clock, TrendingUp, Bookmark, MoreHorizontal, BadgeCheck,
+  ArrowBigUp, MessageCircle, Send, Users, Feather, Image as ImageIcon, Flame, Clock, TrendingUp, Bookmark, MoreHorizontal, BadgeCheck, Mailbox, X,
 } from 'lucide-react';
 
 type Post = {
@@ -15,7 +15,7 @@ type Post = {
   body: string;
   tag: string;
   created_at: string;
-  profiles?: { username: string; display_name: string; accent: string };
+  profiles?: { username: string; display_name: string; accent: string; avatar_url: string | null };
   vote_count?: number;
   comment_count?: number;
   my_vote?: boolean;
@@ -29,7 +29,27 @@ type Comment = {
   user_id: string;
   body: string;
   created_at: string;
-  profiles?: { username: string; display_name: string; accent: string };
+  profiles?: { username: string; display_name: string; accent: string; avatar_url: string | null };
+};
+
+type DirectMessage = {
+  id: string;
+  sender_id: string;
+  recipient_id: string;
+  body: string;
+  read: boolean;
+  created_at: string;
+};
+
+type Conversation = {
+  userId: string;
+  username: string;
+  displayName: string;
+  accent: string;
+  avatarUrl: string | null;
+  lastBody: string;
+  lastAt: string;
+  unread: number;
 };
 
 const TAGS = ['Question', 'Feedback wanted', 'Showcase', 'Resource', 'Opportunity'];
@@ -60,6 +80,14 @@ export function CommunityPage() {
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [posting, setPosting] = useState(false);
+  const [tab, setTab] = useState<'feed' | 'messages'>('feed');
+  const [dms, setDms] = useState<DirectMessage[]>([]);
+  const [activeThread, setActiveThread] = useState<string | null>(null);
+  const [dmDraft, setDmDraft] = useState('');
+  const [dmLoading, setDmLoading] = useState(false);
+  const [dmTarget, setDmTarget] = useState<{ userId: string; username: string } | null>(null);
+  const [dmBody, setDmBody] = useState('');
+  const [dmProfiles, setDmProfiles] = useState<Record<string, { username: string; display_name: string; accent: string; avatar_url: string | null }>>({});
 
   useEffect(() => {
     load();
@@ -69,7 +97,7 @@ export function CommunityPage() {
     setLoading(true);
     let query = supabase
       .from('posts')
-      .select('*, profiles!posts_user_id_fkey(username, display_name, accent), post_votes(user_id), comments(count)');
+      .select('*, profiles!posts_user_id_fkey(username, display_name, accent, avatar_url), post_votes(user_id), comments(count)');
     if (sort === 'new') query = query.order('created_at', { ascending: false }).limit(50);
     else query = query.order('created_at', { ascending: false }).limit(100);
     const { data } = await query;
@@ -80,6 +108,8 @@ export function CommunityPage() {
       my_vote: session ? (p.post_votes?.some((v) => v.user_id === session.user.id) ?? false) : false,
       comment_count: p.comments?.[0]?.count ?? 0,
     }));
+    // Keep author avatar data with each post for rendering
+    list = list.map((p) => ({ ...p }));
     if (sort === 'hot') {
       list.sort((a, b) => score(b) - score(a));
     } else if (sort === 'top') {
@@ -89,7 +119,7 @@ export function CommunityPage() {
     if (list.length) {
       const { data: cData } = await supabase
         .from('comments')
-        .select('*, profiles!comments_user_id_fkey(username, display_name, accent)')
+        .select('*, profiles!comments_user_id_fkey(username, display_name, accent, avatar_url)')
         .in('post_id', list.slice(0, 50).map((p) => p.id))
         .order('created_at', { ascending: true });
       setComments((cData ?? []) as never);
@@ -127,7 +157,7 @@ export function CommunityPage() {
     const { data, error } = await supabase
       .from('posts')
       .insert({ title: newTitle.trim(), body: newBody.trim(), tag: newTag })
-      .select('*, profiles!posts_user_id_fkey(username, display_name, accent)');
+      .select('*, profiles!posts_user_id_fkey(username, display_name, accent, avatar_url)');
     if (!error && data) {
       const p = data[0] as unknown as Post;
       setPosts((ps) => [{ ...p, vote_count: 0, my_vote: false, comment_count: 0 }, ...ps]);
@@ -145,7 +175,7 @@ export function CommunityPage() {
     const { data, error } = await supabase
       .from('comments')
       .insert({ post_id: postId, body })
-      .select('*, profiles!comments_user_id_fkey(username, display_name, accent)');
+      .select('*, profiles!comments_user_id_fkey(username, display_name, accent, avatar_url)');
     if (!error && data) {
       const c = data[0] as unknown as Comment;
       setComments((cs) => [...cs, c]);
@@ -156,6 +186,117 @@ export function CommunityPage() {
 
   const visible = tagFilter ? posts.filter((p) => p.tag === tagFilter) : posts;
   const commentsFor = (postId: string) => comments.filter((c) => c.post_id === postId);
+
+  async function loadDms() {
+    if (!session) return;
+    setDmLoading(true);
+    const { data } = await supabase
+      .from('messages')
+      .select('*')
+      .or(`sender_id.eq.${session.user.id},recipient_id.eq.${session.user.id}`)
+      .order('created_at', { ascending: true });
+    const rows = (data ?? []) as never as DirectMessage[];
+    setDms(rows);
+    const otherIds = [...new Set(rows.map((m) => (m.sender_id === session.user.id ? m.recipient_id : m.sender_id)))];
+    if (otherIds.length) {
+      const { data: people } = await supabase
+        .from('profiles')
+        .select('id, username, display_name, accent, avatar_url')
+        .in('id', otherIds);
+      const map: typeof dmProfiles = {};
+      for (const p of (people ?? []) as never as { id: string; username: string; display_name: string; accent: string; avatar_url: string | null }[]) {
+        map[p.id] = { username: p.username, display_name: p.display_name, accent: p.accent, avatar_url: p.avatar_url };
+      }
+      setDmProfiles(map);
+    } else {
+      setDmProfiles({});
+    }
+    setDmLoading(false);
+  }
+
+  useEffect(() => {
+    if (tab === 'messages') loadDms();
+  }, [tab, session]);
+
+  async function sendDm() {
+    if (!session || !activeThread || !dmDraft.trim()) return;
+    const body = dmDraft.trim();
+    const { data, error } = await supabase
+      .from('messages')
+      .insert({ recipient_id: activeThread, body })
+      .select();
+    if (!error && data) {
+      setDms((ds) => [...ds, ...(data as never)]);
+      setDmDraft('');
+    }
+  }
+
+  async function markThreadRead(userId: string) {
+    if (!session) return;
+    await supabase
+      .from('messages')
+      .update({ read: true })
+      .eq('sender_id', userId)
+      .eq('recipient_id', session.user.id)
+      .eq('read', false);
+  }
+
+  function openThread(userId: string) {
+    setActiveThread(userId);
+    markThreadRead(userId);
+  }
+
+  function openDmComposer(userId: string, username: string) {
+    setDmTarget({ userId, username });
+    setDmBody('');
+  }
+
+  async function sendNewDm() {
+    if (!session || !dmTarget || !dmBody.trim()) return;
+    const body = dmBody.trim();
+    const { data, error } = await supabase
+      .from('messages')
+      .insert({ recipient_id: dmTarget.userId, body })
+      .select();
+    if (!error && data) {
+      setDms((ds) => [...ds, ...(data as never)]);
+      setDmBody('');
+      setDmTarget(null);
+      setTab('messages');
+      setActiveThread(dmTarget.userId);
+    }
+  }
+
+  function conversations(): Conversation[] {
+    if (!session) return [];
+    const byUser = new Map<string, DirectMessage[]>();
+    for (const m of dms) {
+      const other = m.sender_id === session.user.id ? m.recipient_id : m.sender_id;
+      const arr = byUser.get(other) ?? [];
+      arr.push(m);
+      byUser.set(other, arr);
+    }
+    return [...byUser.entries()]
+      .map(([userId, msgs]) => {
+        const last = msgs[msgs.length - 1];
+        const p = dmProfiles[userId];
+        return {
+          userId,
+          username: p?.username ?? 'user',
+          displayName: p?.display_name ?? userId.slice(0, 8),
+          accent: p?.accent ?? 'blue',
+          avatarUrl: p?.avatar_url ?? null,
+          lastBody: last.body,
+          lastAt: last.created_at,
+          unread: msgs.filter((m) => m.sender_id === userId && !m.read).length,
+        };
+      })
+      .sort((a, b) => new Date(b.lastAt).getTime() - new Date(a.lastAt).getTime());
+  }
+
+  const unreadTotal = dms.filter((m) => session && m.recipient_id === session.user.id && !m.read).length;
+  const threadMsgs = activeThread ? dms.filter((m) => m.sender_id === activeThread || m.recipient_id === activeThread) : [];
+  const threadPeer = activeThread ? dmProfiles[activeThread] : undefined;
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
@@ -176,6 +317,128 @@ export function CommunityPage() {
         )}
       </div>
 
+      {/* Tab switcher */}
+      {session && (
+        <div className="mt-8 flex gap-1 rounded-full bg-slate-100 p-1 sm:w-fit">
+          <button
+            onClick={() => setTab('feed')}
+            className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition ${
+              tab === 'feed' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Feather className="h-4 w-4" /> Feed
+          </button>
+          <button
+            onClick={() => setTab('messages')}
+            className={`flex items-center gap-2 rounded-full px-5 py-2 text-sm font-semibold transition ${
+              tab === 'messages' ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <Mailbox className="h-4 w-4" /> Messages
+            {unreadTotal > 0 && (
+              <span className="grid h-5 min-w-5 place-items-center rounded-full bg-rose-500 px-1 text-[11px] font-bold text-white">
+                {unreadTotal}
+              </span>
+            )}
+          </button>
+        </div>
+      )}
+
+      {tab === 'messages' && session ? (
+        /* Messages view */
+        <div className="mt-6 grid gap-6 lg:grid-cols-[320px_1fr]">
+          <div className="rounded-3xl border border-slate-200 bg-white shadow-sm">
+            <div className="border-b border-slate-100 px-5 py-3.5">
+              <h2 className="text-sm font-bold text-slate-900">Conversations</h2>
+            </div>
+            <div className="max-h-[560px] overflow-y-auto p-2">
+              {dmLoading ? (
+                <p className="p-4 text-sm text-slate-400">Loading…</p>
+              ) : conversations().length === 0 ? (
+                <p className="p-4 text-sm text-slate-500">
+                  No conversations yet. Tap “Message” on someone’s post to start one.
+                </p>
+              ) : (
+                conversations().map((c) => (
+                  <button
+                    key={c.userId}
+                    onClick={() => openThread(c.userId)}
+                    className={`flex w-full items-center gap-3 rounded-2xl p-3 text-left transition ${
+                      activeThread === c.userId ? 'bg-sky-50' : 'hover:bg-slate-50'
+                    }`}
+                  >
+                    <Avatar name={c.displayName} accent={c.accent} src={c.avatarUrl} />
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center justify-between gap-2">
+                        <span className="truncate text-sm font-semibold text-slate-900">@{c.username}</span>
+                        {c.unread > 0 && (
+                          <span className="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-rose-500 px-1 text-[11px] font-bold text-white">
+                            {c.unread}
+                          </span>
+                        )}
+                      </span>
+                      <span className="mt-0.5 block truncate text-xs text-slate-500">
+                        {c.lastBody} · {timeAgo(c.lastAt)}
+                      </span>
+                    </span>
+                  </button>
+                ))
+              )}
+            </div>
+          </div>
+
+          <div className="flex min-h-[400px] flex-col rounded-3xl border border-slate-200 bg-white shadow-sm">
+            {activeThread && threadPeer ? (
+              <>
+                <div className="flex items-center gap-3 border-b border-slate-100 px-5 py-3.5">
+                  <Avatar name={threadPeer.display_name} accent={threadPeer.accent} src={threadPeer.avatar_url} size="sm" />
+                  <span className="text-sm font-bold text-slate-900">@{threadPeer.username}</span>
+                  <button onClick={() => setActiveThread(null)} className="ml-auto text-slate-400 hover:text-slate-700">
+                    <X className="h-4 w-4" />
+                  </button>
+                </div>
+                <div className="flex-1 space-y-2 overflow-y-auto p-5 lg:max-h-[440px]">
+                  {threadMsgs.map((m) => (
+                    <div
+                      key={m.id}
+                      className={`max-w-[80%] rounded-2xl px-4 py-2 text-sm leading-relaxed ${
+                        m.sender_id === session.user.id
+                          ? 'ml-auto rounded-br-sm bg-sky-600 text-white'
+                          : 'rounded-bl-sm bg-slate-100 text-slate-800'
+                      }`}
+                    >
+                      {m.body}
+                    </div>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2 border-t border-slate-100 p-3">
+                  <input
+                    value={dmDraft}
+                    onChange={(e) => setDmDraft(e.target.value)}
+                    onKeyDown={(e) => e.key === 'Enter' && sendDm()}
+                    placeholder={`Message @${threadPeer.username}…`}
+                    className="flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-sky-400 focus:bg-white"
+                  />
+                  <button
+                    onClick={sendDm}
+                    disabled={!dmDraft.trim()}
+                    className="grid h-10 w-10 place-items-center rounded-xl bg-sky-900 text-white transition hover:bg-sky-800 disabled:opacity-40"
+                  >
+                    <Send className="h-4 w-4" />
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div className="grid flex-1 place-items-center p-10 text-center">
+                <div>
+                  <Mailbox className="mx-auto h-8 w-8 text-slate-300" />
+                  <p className="mt-3 text-sm text-slate-500">Pick a conversation, or message someone from their post.</p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      ) : (
       <div className="mt-8 grid gap-8 lg:grid-cols-[1fr_280px]">
         <div>
           {/* Composer */}
@@ -320,7 +583,7 @@ export function CommunityPage() {
 
                       <div className="min-w-0 flex-1 p-5">
                         <div className="flex items-center gap-2 text-xs text-slate-500">
-                          <Avatar name={author?.display_name || author?.username || '?'} accent={author?.accent} size="sm" />
+                          <Avatar name={author?.display_name || author?.username || '?'} accent={author?.accent} src={author?.avatar_url} size="sm" />
                           <span className="font-semibold text-slate-700">
                             @{author?.username ?? 'researcher'}
                           </span>
@@ -351,6 +614,14 @@ export function CommunityPage() {
                           <button className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-slate-100">
                             <Bookmark className="h-4 w-4" /> Save
                           </button>
+                          {p.user_id !== session?.user?.id && (
+                            <button
+                              onClick={() => openDmComposer(p.user_id, author?.username ?? 'user')}
+                              className="flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-semibold text-slate-500 transition hover:bg-sky-50 hover:text-sky-700"
+                            >
+                              <Mailbox className="h-4 w-4" /> Message
+                            </button>
+                          )}
                           {p.user_id === session?.user?.id && (
                             <button
                               onClick={async () => {
@@ -385,7 +656,7 @@ export function CommunityPage() {
                             )}
                             {commentsFor(p.id).map((c) => (
                               <div key={c.id} className="flex gap-2.5">
-                                <Avatar name={c.profiles?.display_name || c.profiles?.username || '?'} accent={c.profiles?.accent} size="sm" />
+                                <Avatar name={c.profiles?.display_name || c.profiles?.username || '?'} accent={c.profiles?.accent} src={c.profiles?.avatar_url} size="sm" />
                                 <div className="min-w-0 flex-1 rounded-2xl rounded-tl-sm bg-slate-50 px-3.5 py-2.5">
                                   <p className="text-xs text-slate-500">
                                     <span className="font-semibold text-slate-700">@{c.profiles?.username ?? 'researcher'}</span>{' '}
@@ -433,11 +704,46 @@ export function CommunityPage() {
           <div className="rounded-3xl border border-slate-200 bg-white p-5 text-center shadow-sm">
             <MoreHorizontal className="mx-auto h-5 w-5 text-slate-300" />
             <p className="mt-2 text-xs text-slate-500">
-              More community features — profiles, follows, DMs — are on the way.
+              More community features — profiles and follows — are on the way.
             </p>
           </div>
         </aside>
       </div>
+      )}
+
+      {/* DM composer modal */}
+      {dmTarget && (
+        <div
+          className="fixed inset-0 z-50 grid place-items-center bg-slate-900/50 p-4"
+          onClick={() => setDmTarget(null)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl bg-white p-6 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between">
+              <h3 className="font-heading text-lg font-bold text-slate-900">Message @{dmTarget.username}</h3>
+              <button onClick={() => setDmTarget(null)} className="text-slate-400 hover:text-slate-700">
+                <X className="h-5 w-5" />
+              </button>
+            </div>
+            <textarea
+              value={dmBody}
+              onChange={(e) => setDmBody(e.target.value)}
+              placeholder="Say hi — ask about their method, swap drafts, plan a collab…"
+              className="mt-4 min-h-[120px] w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed outline-none focus:border-sky-400 focus:bg-white"
+              autoFocus
+            />
+            <button
+              onClick={sendNewDm}
+              disabled={!dmBody.trim()}
+              className="mt-4 flex w-full items-center justify-center gap-2 rounded-xl bg-sky-900 py-3 text-sm font-bold text-white transition hover:bg-sky-800 disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" /> Send message
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

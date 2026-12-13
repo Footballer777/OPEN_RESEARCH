@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { Bot, Send, Trash2, FileText, Paperclip, Sparkles, Loader2, ClipboardCheck } from 'lucide-react';
+import { Bot, Send, Trash2, FileText, Paperclip, Sparkles, Loader2, ExternalLink, Zap, ShieldQuestion, Link2, Search } from 'lucide-react';
 import { ProposalRubric } from '@/components/ProposalRubric';
+import { findSources, type Source } from '@/lib/sources';
+import { getTokenUsage, spendTokens, tokensLeft } from '@/lib/tokens';
 
-type Msg = { role: 'user' | 'assistant'; text: string };
+type Msg = { role: 'user' | 'assistant'; text: string; sources?: Source[] };
 
 const LEVELS = ['high school', 'undergraduate', 'graduate', 'PhD'];
-
 const QUICK_PROMPTS = [
   'Explain my topic like I am new to it',
   'Help me find a research question',
@@ -31,6 +32,35 @@ function textStats(t: string) {
   return { words: words.length, sentences, wps: (words.length / sentences).toFixed(1), grade: grade.toFixed(1), cites };
 }
 
+function SourceList({ sources }: { sources: Source[] }) {
+  return (
+    <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+        <Link2 className="h-3.5 w-3.5" /> Real sources found for this topic
+      </p>
+      <ul className="mt-2 space-y-2">
+        {sources.map((s) => (
+          <li key={s.url}>
+            <a
+              href={s.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="group block rounded-xl bg-white px-3 py-2 transition hover:shadow-md"
+            >
+              <span className="flex items-start justify-between gap-2">
+                <span className="text-sm font-semibold text-sky-800 group-hover:underline">{s.title}</span>
+                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+              </span>
+              <span className="mt-0.5 block text-[11px] font-medium text-emerald-700">{s.origin}{s.meta ? ` · ${s.meta}` : ''}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-slate-600">{s.snippet}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function AssistantPage() {
   const [level, setLevel] = useState('high school');
   const [messages, setMessages] = useState<Msg[]>([]);
@@ -40,13 +70,16 @@ export function AssistantPage() {
   const [rubric, setRubric] = useState('');
   const [feedback, setFeedback] = useState('');
   const [paperBusy, setPaperBusy] = useState(false);
+  const [usage, setUsage] = useState(getTokenUsage());
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const logRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     logRef.current?.scrollTo({ top: logRef.current.scrollHeight, behavior: 'smooth' });
-  }, [messages]);
+  }, [messages, busy]);
 
-  const stats = paperText.trim() ? textStats(paperText) : null;
+  const pct = Math.min(100, Math.round((usage.used / usage.limit) * 100));
 
   async function handleFile(f: File | undefined) {
     if (!f) return;
@@ -74,16 +107,41 @@ export function AssistantPage() {
   function send(text: string) {
     const q = text.trim();
     if (!q || busy) return;
+    if (tokensLeft() <= 0) {
+      setMessages((m) => [
+        ...m,
+        { role: 'user', text: q },
+        { role: 'assistant', text: 'Daily limit reached — the meter resets tomorrow. Until then, use the source finder below or the community for feedback.' },
+      ]);
+      return;
+    }
     setInput('');
     setMessages((m) => [...m, { role: 'user', text: q }]);
     setBusy(true);
 
-    // Local response engine: honest, structured, level-aware guidance without fabricating sources.
     setTimeout(() => {
       const reply = buildReply(q, level);
       setMessages((m) => [...m, { role: 'assistant', text: reply }]);
+      setUsage(spendTokens(reply.length));
       setBusy(false);
     }, 700);
+  }
+
+  async function runSourceSearch() {
+    const q = input.trim() || (messages.length ? '' : '');
+    const topic = q || paperText.slice(0, 80);
+    if (!topic.trim()) return;
+    setSearching(true);
+    setSearchError('');
+    const { sources, error } = await findSources(topic);
+    setMessages((m) => [
+      ...m,
+      { role: 'user', text: `Find real sources on: ${topic}` },
+      { role: 'assistant', text: `Here are genuine, openable pages matching "${topic}". Open each and read it yourself before citing.`, sources },
+    ]);
+    if (error) setSearchError(error);
+    setSearching(false);
+    setInput('');
   }
 
   function getFeedback() {
@@ -111,6 +169,7 @@ export function AssistantPage() {
           `• Ask a peer in the Community page for feedback on the section you are least sure about.`,
         ].join('\n'),
       );
+      setUsage(spendTokens(1200));
       setPaperBusy(false);
     }, 900);
   }
@@ -124,7 +183,7 @@ export function AssistantPage() {
           </span>
           <div>
             <h1 className="font-heading text-3xl font-black text-slate-900">AI research assistant</h1>
-            <p className="text-slate-600">Two modes: talk through a problem, or get feedback on a draft.</p>
+            <p className="text-slate-600">Chat, real source search, paper feedback, and a proposal rubric.</p>
           </div>
         </div>
         <div className="flex gap-2">
@@ -142,8 +201,30 @@ export function AssistantPage() {
         </div>
       </div>
 
-      <div className="mt-8 grid gap-6 lg:grid-cols-2">
-        {/* Chat mode */}
+      {/* Token meter */}
+      <div className="mt-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+        <Zap className={`h-4 w-4 ${pct >= 100 ? 'text-rose-500' : pct > 70 ? 'text-amber-500' : 'text-emerald-500'}`} />
+        <div className="min-w-0 flex-1">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+            <span>Daily usage</span>
+            <span className="tabular-nums">
+              {usage.used.toLocaleString()} / {usage.limit.toLocaleString()} tokens
+            </span>
+          </div>
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+            <div
+              className={`h-full rounded-full transition-all duration-500 ${
+                pct >= 100 ? 'bg-rose-500' : pct > 70 ? 'bg-amber-500' : 'bg-emerald-500'
+              }`}
+              style={{ width: `${pct}%` }}
+            />
+          </div>
+        </div>
+        <span className="shrink-0 text-[11px] text-slate-400">resets daily</span>
+      </div>
+
+      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+        {/* Chat */}
         <section className="flex flex-col rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -176,13 +257,18 @@ export function AssistantPage() {
             {messages.map((m, i) => (
               <div
                 key={i}
-                className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                className={`max-w-[92%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
                   m.role === 'user'
                     ? 'self-end rounded-br-sm bg-indigo-600 text-white'
-                    : 'self-start rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-800'
+                    : 'self-start w-full max-w-full rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-800'
                 }`}
               >
-                {m.text}
+                {m.role === 'assistant' ? (
+                  <div className="whitespace-pre-wrap">{m.text}</div>
+                ) : (
+                  <span className="whitespace-pre-wrap">{m.text}</span>
+                )}
+                {m.sources && <SourceList sources={m.sources} />}
               </div>
             ))}
             {busy && (
@@ -190,32 +276,50 @@ export function AssistantPage() {
                 <Loader2 className="h-4 w-4 animate-spin" /> Thinking at the {level} level…
               </div>
             )}
+            {searching && (
+              <div className="flex items-center gap-2 self-start text-sm text-slate-400">
+                <Loader2 className="h-4 w-4 animate-spin" /> Searching Wikipedia and Semantic Scholar…
+              </div>
+            )}
           </div>
 
           <form
-            className="flex items-center gap-2 border-t border-slate-100 p-3"
+            className="border-t border-slate-100 p-3"
             onSubmit={(e) => {
               e.preventDefault();
               send(input);
             }}
           >
-            <input
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder="Ask a question about your research…"
-              className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
-            />
+            <div className="flex items-center gap-2">
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                placeholder="Ask a question about your research…"
+                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+              />
+              <button
+                type="submit"
+                disabled={busy || !input.trim()}
+                className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:opacity-40"
+                title="Ask"
+              >
+                <Send className="h-4 w-4" />
+              </button>
+            </div>
             <button
-              type="submit"
-              disabled={busy || !input.trim()}
-              className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:opacity-40"
+              type="button"
+              onClick={runSourceSearch}
+              disabled={searching || (!input.trim() && !messages.length)}
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 py-2 text-xs font-semibold text-sky-800 transition hover:bg-sky-100 disabled:opacity-50"
             >
-              <Send className="h-4 w-4" />
+              <Search className="h-3.5 w-3.5" />
+              Find real, openable sources on this topic
             </button>
+            {searchError && <p className="mt-1.5 text-center text-[11px] text-rose-600">{searchError}</p>}
           </form>
         </section>
 
-        {/* Paper check mode */}
+        {/* Paper check */}
         <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
           <div className="border-b border-slate-100 px-5 py-3.5">
             <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
@@ -247,22 +351,26 @@ export function AssistantPage() {
               className="mt-3 min-h-[150px] w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed outline-none focus:border-emerald-400 focus:bg-white"
             />
 
-            {stats && (
-              <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
-                {[
-                  [stats.words, 'words'],
-                  [stats.sentences, 'sentences'],
-                  [stats.wps, 'words/sentence'],
-                  [stats.grade, 'reading grade'],
-                  [stats.cites, 'citations'],
-                ].map(([v, label]) => (
-                  <div key={label as string} className="rounded-xl bg-slate-50 p-2.5 text-center">
-                    <b className="block font-heading text-base text-slate-900">{v}</b>
-                    <span className="text-[11px] text-slate-500">{label}</span>
-                  </div>
-                ))}
-              </div>
-            )}
+            {(() => {
+              const s = paperText.trim() ? textStats(paperText) : null;
+              if (!s) return null;
+              return (
+                <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5">
+                  {[
+                    [s.words, 'words'],
+                    [s.sentences, 'sentences'],
+                    [s.wps, 'words/sentence'],
+                    [s.grade, 'reading grade'],
+                    [s.cites, 'citations'],
+                  ].map(([v, label]) => (
+                    <div key={label as string} className="rounded-xl bg-slate-50 p-2.5 text-center">
+                      <b className="block font-heading text-base text-slate-900">{v}</b>
+                      <span className="text-[11px] text-slate-500">{label}</span>
+                    </div>
+                  ))}
+                </div>
+              );
+            })()}
 
             <button
               onClick={getFeedback}
@@ -285,9 +393,10 @@ export function AssistantPage() {
         <ProposalRubric />
       </div>
 
-      <p className="mx-auto mt-8 max-w-3xl rounded-2xl bg-slate-50 p-4 text-center text-xs leading-relaxed text-slate-500">
-        The assistant can make mistakes and cannot browse the web. Check important facts, and never cite a source you
-        have not opened yourself.
+      <p className="mx-auto mt-8 flex max-w-3xl items-center justify-center gap-2 rounded-2xl bg-slate-50 p-4 text-center text-xs leading-relaxed text-slate-500">
+        <ShieldQuestion className="h-4 w-4 shrink-0" />
+        Chat guidance is generated locally and can miss nuance — but every source in a "real sources" result is a
+        genuine page you can open. Read sources yourself before citing.
       </p>
     </div>
   );
@@ -306,6 +415,8 @@ function buildReply(q: string, level: string): string {
       `4. Narrow with this template: "How does [X] affect [Y] in [specific context]?" The narrower the context, the more feasible.`,
       ``,
       `Test your question: could someone answer it with data or experiments you can realistically access this year? If not, narrow again.`,
+      ``,
+      `Tip: press "Find real, openable sources" below to pull actual pages on your topic instead of relying on this summary.`,
     ].join('\n');
   }
   if (l.includes('thesis') || l.includes('argument')) {
@@ -318,7 +429,7 @@ function buildReply(q: string, level: string): string {
       `• Does the paper's structure actually defend THIS claim, or an earlier version of it? Thesis drift is the most common revision problem.`,
     ].join('\n');
   }
-  if (l.includes('keyword') || l.includes('search') || l.includes('source')) {
+  if (l.includes('keyword') || l.includes('search') || l.includes('source') || l.includes('find')) {
     return [
       `Keyword strategy for ${level} level work:`,
       ``,
@@ -327,6 +438,8 @@ function buildReply(q: string, level: string): string {
       `• Search review articles first — they map the field and cite the important primary work.`,
       `• Try Google Scholar, PubMed (biomed), arXiv (physics/CS/math), and Semantic Scholar. Each indexes a different world.`,
       `• When you find one great paper, mine its bibliography AND look up papers that cited it (Scholar's "cited by"). That is how you trace a debate forward in time.`,
+      ``,
+      `Or press "Find real, openable sources" below — that queries live Wikipedia and Semantic Scholar indexes and gives you the actual links.`,
     ].join('\n');
   }
   if (l.includes('literature review') || l.includes('structure')) {
@@ -345,10 +458,10 @@ function buildReply(q: string, level: string): string {
   return [
     `Here is how I would approach that at the ${level} level:`,
     ``,
-    `1. Break " ${q.trim()} " into the specific fact or decision you actually need first.`,
+    `1. Break "${q.trim()}" into the specific fact or decision you actually need first.`,
     `2. Identify what kind of source would settle it: a textbook for background, a review paper for the field's shape, a primary paper for the claim itself.`,
     `3. Write down what you already believe about it, and what evidence would change your mind. That habit is the core of doing research well.`,
     ``,
-    `Ask a follow-up with more detail — the more context you give (your field, your deadline, what you have already tried), the more specific the guidance.`,
+    `Want actual pages rather than advice? Press "Find real, openable sources" below and I will pull real links.`,
   ].join('\n');
 }

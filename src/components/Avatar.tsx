@@ -2,10 +2,12 @@ export function Avatar({
   name,
   accent = 'blue',
   size = 'md',
+  src,
 }: {
   name: string;
   accent?: string;
   size?: 'sm' | 'md' | 'lg';
+  src?: string | null;
 }) {
   const sizes = {
     sm: 'h-7 w-7 text-[10px]',
@@ -27,6 +29,16 @@ export function Avatar({
     .slice(0, 2)
     .join('')
     .toUpperCase();
+
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt={name}
+        className={`shrink-0 rounded-full object-cover ${sizes[size]}`}
+      />
+    );
+  }
 
   return (
     <span className={`grid shrink-0 place-items-center rounded-full font-bold text-white ${palette[accent] ?? palette.blue} ${sizes[size]}`}>

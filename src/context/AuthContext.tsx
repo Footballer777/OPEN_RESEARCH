@@ -9,6 +9,7 @@ export type Profile = {
   bio: string;
   level: string;
   accent: string;
+  avatar_url: string | null;
 };
 
 type AuthState = {
