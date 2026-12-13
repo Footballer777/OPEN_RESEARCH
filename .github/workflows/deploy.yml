@@ -3,6 +3,7 @@ name: Deploy to GitHub Pages
 on:
   push:
     branches: [ main ]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -18,7 +19,15 @@ jobs:
         with:
           node-version: 20
       - run: npm install
+      # Build with the repo name as the base path so assets load at
+      # username.github.io/<repo-name>/ (GitHub Pages project sites).
       - run: npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/
+      # SPA fallback: serve index.html for any route GitHub Pages can't find.
+      - name: Add 404 fallback
+        run: cp dist/index.html dist/404.html
+      - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
           path: ./dist
