@@ -7,8 +7,8 @@
 - Opportunities hub is the core value: ~150 real listings (Regeneron STS, ISEF, RSI, Simons, NASA SEES, MIT PRIMES, USACO, The Concord Review, etc.) with search/filter (level, field, category, funding), selectivity indicators, real website links, bookmarkable shortlists.
 - AI Assistant has chat, paper-check (reading-level stats, citation counter), and proposal rubric (8 criteria, 4-point scale, % score + advice on two weakest).
   - Chat runs on a real LLM through a secure server function, prompted to converse naturally (match energy, remember conversation, adapt depth to research level).
-  - Graceful fallback if the AI service is unreachable: local engine detecting greetings/small talk.
-  - **Topic-depth requirement (user-critical):** generic overviews are unacceptable — topic questions must yield real substance. Implemented: every topic question triggers live Wikipedia + Semantic Scholar searches; reply is built from actual results (current field activity naming real papers/years/citation counts, four project-molding angles — data-analysis, survey/behavioral, build/engineering, literature-synthesis — and a "start here" list with which paper to open first, an exact Google Scholar query string, and dataset/method guidance). Clickable links render below the reply.
+  - Graceful fallback if the AI service is unreachable: local engine composing research briefs from live Wikipedia/Semantic Scholar results.
+  - **Topic-depth requirement (user-critical):** generic overviews unacceptable — topic questions must yield real substance. Implemented: live Wikipedia + Semantic Scholar searches; reply built from actual results (current field activity with real papers/years/citation counts, four project-molding angles, "start here" list with first paper, exact Google Scholar query, dataset/method guidance). Clickable links render below the reply.
   - Source-finder button queries Wikipedia + Semantic Scholar live for real, clickable sources.
   - Daily token meter (100k tokens/day, resets daily, amber→red, blocked at limit).
 - Profile pictures: upload at signup, resized client-side, shown on Community posts/comments.
@@ -38,18 +38,20 @@
 
 - Stack: Vite + React, Tailwind, lucide-react, `@/` path alias (per `.bolt/prompt`).
 - Backend: Supabase — auth, community posts/votes/comments, DMs, planner tasks, saved opportunities, tracked deadlines, mentor advising requests, avatar_url on profiles.
-- Full sign in/sign up required; all user data syncs to account (no browser-only persistence). Row-level security enforced; zero security warnings.
-- **AI chat architecture:** server function holds the API key as a server secret (never in client code or memory). When key is present, uses **GPT-4o** (upgraded from GPT-4o-mini for quality, per user demand) with live search results injected as ground truth. When missing/unreachable, falls back to a local engine that composes research briefs itself from live Wikipedia/Semantic Scholar results. Source finder uses public APIs.
-- **Key not yet configured:** only default Supabase secrets exist; adding `OPENAI_API_KEY` to project secrets activates the stronger model instantly with no redeploy. Fallback already delivers real studies/links.
+- Full sign in/sign up required; all user data syncs to account. Row-level security enforced; zero security warnings.
+- **AI chat architecture:** server function holds the API key as a server secret (never in client code or memory). When key is present, uses **GPT-4o** with live search results injected as ground truth; otherwise falls back to a local engine composing research briefs from live Wikipedia/Semantic Scholar results. Source finder uses public APIs.
+- **Key not yet configured:** adding `OPENAI_API_KEY` to project secrets activates the stronger model instantly with no redeploy. Fallback already delivers real studies/links.
 - Funding filter normalizes cost details into four buckets; composes with other filters.
 - Mentors are seed data, to be replaced with real researchers later.
-- **Deployment (GitHub Pages — resolved):** earlier blank page was root-based asset paths on a subpath. Fixed: Actions workflow builds with repo name as Vite base and copies main page to a 404-style fallback so inner-route refreshes work. User must enable Pages with "GitHub Actions" source and push to `main`.
+- **Deployment (GitHub Pages):** builds with repo name as Vite base; main page copied to a 404-style fallback so inner-route refreshes work; Pages source must be "GitHub Actions".
+- **Deploy workflow conflict (resolved):** user reported seeing no difference after changes; repo had two extra template workflows (`static.yml`, `1static.yml`) publishing raw source with no build step and overriding the correct build workflow. Both deleted; only the build-and-deploy workflow remains. If "no difference" persists, verify which deploy ran green and that user hard-refreshed (Ctrl+ShiftR) the live site — and distinguish live site vs Bolt preview.
 
 ## Open questions & assumptions
 
-- **`OPENAI_API_KEY` still not in secrets** — confirm user adds it and that GPT-4o responses feel like a "good chatbot/AI helper" (user's explicit bar); also validate the fallback brief quality end-to-end.
+- **Whether user actually saw the fixed deployment:** confirm the correct workflow runs green, user hard-refreshed, and tested on the live site (not the Bolt preview) before assuming more deployment issues.
+- **`OPENAI_API_KEY` still not in secrets** — confirm user adds it and that GPT-4o responses meet the user's explicit bar ("good chatbot/AI helper"); also validate fallback brief quality end-to-end.
 - Custom-domain CNAME exists but deployment assumes `username.github.io/repo-name` subpath; clarify if custom domain will be used (would require base back to `/`).
-- Not click-tested by user yet: new topic-brief depth, DM unread badges (needs two accounts), source-finder output, deadline save flow, mentor request modal, live Pages deployment.
+- Not click-tested by user yet: topic-brief depth, DM unread badges (needs two accounts), source-finder output, deadline save flow, mentor request modal, live Pages deployment.
 - Funding filter parsing may mislabel unusual cost descriptions.
 - Token-limit reset uses daily timestamp — confirm timezone behavior.
 - Mentors are placeholders; need real researcher listings eventually.
