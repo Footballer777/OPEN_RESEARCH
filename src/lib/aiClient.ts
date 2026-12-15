@@ -6,7 +6,10 @@ import { supabase } from '@/lib/supabase';
 
 export type ChatTurn = { role: 'user' | 'assistant'; content: string };
 
-export async function askAI(messages: ChatTurn[], level: string): Promise<{ reply?: string; fallback: boolean }> {
+export async function askAI(
+  messages: ChatTurn[],
+  level: string,
+): Promise<{ reply?: string; sources?: { title: string; url: string; snippet: string; origin: string; meta?: string }[]; fallback: boolean }> {
   try {
     const { data: sessionData } = await supabase.auth.getSession();
     const token = sessionData.session?.access_token;
@@ -22,7 +25,9 @@ export async function askAI(messages: ChatTurn[], level: string): Promise<{ repl
     });
     if (!res.ok) return { fallback: true };
     const data = await res.json();
-    if (data?.reply && typeof data.reply === 'string') return { reply: data.reply, fallback: false };
+    if (data?.reply && typeof data.reply === 'string') {
+      return { reply: data.reply, sources: Array.isArray(data.sources) ? data.sources : undefined, fallback: false };
+    }
     return { fallback: true };
   } catch {
     return { fallback: true };

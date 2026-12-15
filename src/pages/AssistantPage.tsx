@@ -126,7 +126,7 @@ export function AssistantPage() {
 
     const result = await askAI(history, level);
     const reply = result.reply ?? buildReply(q, level);
-    setMessages((m) => [...m, { role: 'assistant', text: reply }]);
+    setMessages((m) => [...m, { role: 'assistant', text: reply, sources: result.sources as Source[] | undefined }]);
     setUsage(spendTokens(reply.length));
     setBusy(false);
   }
