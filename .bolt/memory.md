@@ -33,6 +33,7 @@
 - Token meter above chat with progressive amber→red fill; source/topic results render as clickable citation lists beneath replies.
 - Community: avatar (photo or colored circle); vote rails; tag chips; Feed/Messages tab switcher; DM threads with unread badges.
 - Lucide React for icons/logos (no other icon/UI packages unless necessary).
+- **User taste signal:** strongly dislikes plain/boring white screens; wants high-impact, "grab attention" aesthetics (space/cosmic themes, bold cool visuals). Apply this sensibility beyond the AI page where appropriate.
 
 ## Decisions, constraints & rationale
 
@@ -44,7 +45,8 @@
 - Funding filter normalizes cost details into four buckets; composes with other filters.
 - Mentors are seed data, to be replaced with real researchers later.
 - **Deployment (GitHub Pages):** builds with repo name as Vite base; main page copied to a 404-style fallback so inner-route refreshes work; Pages source must be "GitHub Actions".
-- **Deploy workflow conflict (resolved):** user reported seeing no difference after changes; repo had two extra template workflows (`static.yml`, `1static.yml`) publishing raw source with no build step and overriding the correct build workflow. Both deleted; only the build-and-deploy workflow remains. If "no difference" persists, verify which deploy ran green and that user hard-refreshed (Ctrl+ShiftR) the live site — and distinguish live site vs Bolt preview.
+- **Deploy workflow conflict (resolved):** repo had two extra template workflows (`static.yml`, `1static.yml`) publishing raw source and overriding the correct build workflow. Both deleted; only the build-and-deploy workflow remains. If "no difference" persists, verify which deploy ran green and that user hard-refreshed (Ctrl+Shift+R) the live site — and distinguish live site vs Bolt preview.
+- **Pending redesign (next session):** AI Assistant page — user wants it noticeably **bigger/larger canvas** and **space/cosmic-themed** (dark starry background, cooler look) instead of the current plain white. No code changes made yet; token budget ran out before edits. Straightforward visual pass, no structural risk; rubric component should be restyled to match.
 
 ## Open questions & assumptions
 
@@ -59,3 +61,4 @@
 - Moderation/anti-spam for community and DMs not addressed.
 - No content pipeline for keeping opportunity listings current.
 - Rubric criteria, 14-day amber window, and 100k token cap are heuristic; unvalidated by user.
+- Space theme scope: confirm whether the dark cosmic style applies only to the AI page or should extend app-wide (currently planned for AI page only).
