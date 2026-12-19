@@ -35,8 +35,8 @@ function textStats(t: string) {
 
 function SourceList({ sources }: { sources: Source[] }) {
   return (
-    <div className="mt-3 rounded-2xl border border-slate-200 bg-slate-50 p-3">
-      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+    <div className="mt-3 rounded-2xl border border-teal-400/20 bg-cyan-400/5 p-3">
+      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-teal-300">
         <Link2 className="h-3.5 w-3.5" /> Real sources found for this topic
       </p>
       <ul className="mt-2 space-y-2">
@@ -46,14 +46,14 @@ function SourceList({ sources }: { sources: Source[] }) {
               href={s.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="group block rounded-xl bg-white px-3 py-2 transition hover:shadow-md"
+              className="group block rounded-xl bg-slate-900/70 px-3 py-2 ring-1 ring-white/5 transition hover:ring-teal-400/40"
             >
               <span className="flex items-start justify-between gap-2">
-                <span className="text-sm font-semibold text-sky-800 group-hover:underline">{s.title}</span>
-                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-400" />
+                <span className="text-sm font-semibold text-teal-300 group-hover:underline">{s.title}</span>
+                <ExternalLink className="mt-0.5 h-3.5 w-3.5 shrink-0 text-slate-500" />
               </span>
-              <span className="mt-0.5 block text-[11px] font-medium text-emerald-700">{s.origin}{s.meta ? ` · ${s.meta}` : ''}</span>
-              <span className="mt-0.5 block text-xs leading-relaxed text-slate-600">{s.snippet}</span>
+              <span className="mt-0.5 block text-[11px] font-medium text-cyan-400">{s.origin}{s.meta ? ` · ${s.meta}` : ''}</span>
+              <span className="mt-0.5 block text-xs leading-relaxed text-slate-400">{s.snippet}</span>
             </a>
           </li>
         ))}
@@ -179,24 +179,40 @@ export function AssistantPage() {
   }
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-12 sm:px-6">
+    <div className="relative min-h-[calc(100vh-4rem)] overflow-hidden bg-slate-950">
+      {/* Star field + nebula glows */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0"
+        style={{
+          backgroundImage:
+            'radial-gradient(1px 1px at 12% 18%, rgba(255,255,255,0.9) 50%, transparent 51%), radial-gradient(1px 1px at 28% 64%, rgba(255,255,255,0.7) 50%, transparent 51%), radial-gradient(1.5px 1.5px at 44% 12%, rgba(165,243,252,0.9) 50%, transparent 51%), radial-gradient(1px 1px at 58% 38%, rgba(255,255,255,0.6) 50%, transparent 51%), radial-gradient(1px 1px at 72% 78%, rgba(255,255,255,0.8) 50%, transparent 51%), radial-gradient(1.5px 1.5px at 86% 24%, rgba(94,234,212,0.8) 50%, transparent 51%), radial-gradient(1px 1px at 92% 58%, rgba(255,255,255,0.7) 50%, transparent 51%), radial-gradient(1px 1px at 8% 86%, rgba(255,255,255,0.6) 50%, transparent 51%), radial-gradient(1px 1px at 36% 90%, rgba(165,243,252,0.7) 50%, transparent 51%), radial-gradient(1px 1px at 64% 6%, rgba(255,255,255,0.8) 50%, transparent 51%)',
+        }}
+      />
+      <div aria-hidden className="pointer-events-none absolute -left-32 top-10 h-96 w-96 rounded-full bg-indigo-600/20 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute -right-24 top-1/3 h-[28rem] w-[28rem] rounded-full bg-teal-500/15 blur-3xl" />
+      <div aria-hidden className="pointer-events-none absolute bottom-0 left-1/3 h-80 w-80 rounded-full bg-sky-500/10 blur-3xl" />
+
+      <div className="relative mx-auto max-w-7xl px-4 py-12 sm:px-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <span className="grid h-12 w-12 place-items-center rounded-2xl bg-indigo-100 text-indigo-700">
-            <Bot className="h-6 w-6" />
+        <div className="flex items-center gap-4">
+          <span className="grid h-14 w-14 place-items-center rounded-2xl bg-gradient-to-br from-indigo-500 to-teal-400 text-white shadow-lg shadow-teal-500/20">
+            <Bot className="h-7 w-7" />
           </span>
           <div>
-            <h1 className="font-heading text-3xl font-black text-slate-900">AI research assistant</h1>
-            <p className="text-slate-600">Chat, real source search, paper feedback, and a proposal rubric.</p>
+            <h1 className="font-heading text-4xl font-black tracking-tight text-white sm:text-5xl">AI research assistant</h1>
+            <p className="mt-1 text-slate-400">Chat, real source search, paper feedback, and a proposal rubric.</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           {LEVELS.map((l) => (
             <button
               key={l}
               onClick={() => setLevel(l)}
               className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition ${
-                level === l ? 'border-slate-900 bg-slate-900 text-white' : 'border-slate-200 text-slate-600 hover:bg-slate-100'
+                level === l
+                  ? 'border-teal-400 bg-teal-400 text-slate-950 shadow shadow-teal-400/30'
+                  : 'border-white/15 text-slate-300 hover:border-teal-400/50 hover:text-white'
               }`}
             >
               {l.charAt(0).toUpperCase() + l.slice(1)}
@@ -206,51 +222,51 @@ export function AssistantPage() {
       </div>
 
       {/* Token meter */}
-      <div className="mt-6 flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
-        <Zap className={`h-4 w-4 ${pct >= 100 ? 'text-rose-500' : pct > 70 ? 'text-amber-500' : 'text-emerald-500'}`} />
+      <div className="mt-8 flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 backdrop-blur">
+        <Zap className={`h-4 w-4 ${pct >= 100 ? 'text-rose-400' : pct > 70 ? 'text-amber-400' : 'text-teal-300'}`} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center justify-between text-xs font-medium text-slate-600">
+          <div className="flex items-center justify-between text-xs font-medium text-slate-300">
             <span>Daily usage</span>
             <span className="tabular-nums">
               {usage.used.toLocaleString()} / {usage.limit.toLocaleString()} tokens
             </span>
           </div>
-          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100">
+          <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-white/10">
             <div
               className={`h-full rounded-full transition-all duration-500 ${
-                pct >= 100 ? 'bg-rose-500' : pct > 70 ? 'bg-amber-500' : 'bg-emerald-500'
+                pct >= 100 ? 'bg-rose-400' : pct > 70 ? 'bg-amber-400' : 'bg-teal-300'
               }`}
               style={{ width: `${pct}%` }}
             />
           </div>
         </div>
-        <span className="shrink-0 text-[11px] text-slate-400">resets daily</span>
+        <span className="shrink-0 text-[11px] text-slate-500">resets daily</span>
       </div>
 
-      <div className="mt-6 grid gap-6 lg:grid-cols-2">
+      <div className="mt-8 grid gap-6 lg:grid-cols-2">
         {/* Chat */}
-        <section className="flex flex-col rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <div className="flex items-center justify-between border-b border-slate-100 px-5 py-3.5">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <Sparkles className="h-4 w-4 text-indigo-500" /> Ask anything
+        <section className="flex flex-col overflow-hidden rounded-3xl border border-white/10 bg-slate-900/70 shadow-xl shadow-indigo-950/50 backdrop-blur">
+          <div className="flex items-center justify-between border-b border-white/10 px-5 py-3.5">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-white">
+              <Sparkles className="h-4 w-4 text-teal-300" /> Ask anything
             </h2>
             {messages.length > 0 && (
-              <button onClick={() => setMessages([])} className="flex items-center gap-1 text-xs text-slate-400 hover:text-rose-500">
+              <button onClick={() => setMessages([])} className="flex items-center gap-1 text-xs text-slate-500 transition hover:text-rose-400">
                 <Trash2 className="h-3.5 w-3.5" /> Clear
               </button>
             )}
           </div>
 
-          <div ref={logRef} className="flex min-h-[320px] flex-1 flex-col gap-3 overflow-y-auto p-5 lg:max-h-[440px]">
+          <div ref={logRef} className="flex min-h-[420px] flex-1 flex-col gap-3 overflow-y-auto p-5 lg:max-h-[560px]">
             {messages.length === 0 && (
               <div className="my-auto text-center">
-                <p className="text-sm text-slate-500">Start with one of these, adapted to the {level} level:</p>
+                <p className="text-sm text-slate-400">Start with one of these, adapted to the {level} level:</p>
                 <div className="mt-3 flex flex-wrap justify-center gap-2">
                   {QUICK_PROMPTS.map((p) => (
                     <button
                       key={p}
                       onClick={() => send(p)}
-                      className="rounded-full border border-slate-200 px-3 py-1.5 text-xs text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700"
+                      className="rounded-full border border-white/15 px-3 py-1.5 text-xs text-slate-300 transition hover:border-teal-400/60 hover:bg-teal-400/10 hover:text-teal-200"
                     >
                       {p}
                     </button>
@@ -261,10 +277,10 @@ export function AssistantPage() {
             {messages.map((m, i) => (
               <div
                 key={i}
-                className={`max-w-[92%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+                className={`max-w-[92%] rounded-2xl px-4 py-3 text-sm leading-relaxed ${
                   m.role === 'user'
-                    ? 'self-end rounded-br-sm bg-indigo-600 text-white'
-                    : 'self-start w-full max-w-full rounded-bl-sm border border-slate-200 bg-slate-50 text-slate-800'
+                    ? 'self-end rounded-br-sm bg-gradient-to-br from-indigo-500 to-teal-500 text-white'
+                    : 'self-start w-full max-w-full rounded-bl-sm border border-white/10 bg-white/5 text-slate-100'
                 }`}
               >
                 {m.role === 'assistant' ? (
@@ -288,7 +304,7 @@ export function AssistantPage() {
           </div>
 
           <form
-            className="border-t border-slate-100 p-3"
+            className="border-t border-white/10 p-3"
             onSubmit={(e) => {
               e.preventDefault();
               send(input);
@@ -299,12 +315,12 @@ export function AssistantPage() {
                 value={input}
                 onChange={(e) => setInput(e.target.value)}
                 placeholder="Ask a question about your research…"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-indigo-400 focus:bg-white"
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-4 py-3 text-sm text-white outline-none placeholder:text-slate-500 focus:border-teal-400/60 focus:bg-white/10"
               />
               <button
                 type="submit"
                 disabled={busy || !input.trim()}
-                className="grid h-10 w-10 place-items-center rounded-xl bg-indigo-600 text-white transition hover:bg-indigo-700 disabled:opacity-40"
+                className="grid h-11 w-11 place-items-center rounded-xl bg-gradient-to-br from-indigo-500 to-teal-500 text-white transition hover:brightness-110 disabled:opacity-40"
                 title="Ask"
               >
                 <Send className="h-4 w-4" />
@@ -314,25 +330,25 @@ export function AssistantPage() {
               type="button"
               onClick={runSourceSearch}
               disabled={searching || (!input.trim() && !messages.length)}
-              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-sky-200 bg-sky-50 py-2 text-xs font-semibold text-sky-800 transition hover:bg-sky-100 disabled:opacity-50"
+              className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-teal-400/30 bg-teal-400/10 py-2.5 text-xs font-semibold text-teal-200 transition hover:bg-teal-400/20 disabled:opacity-50"
             >
               <Search className="h-3.5 w-3.5" />
               Find real, openable sources on this topic
             </button>
-            {searchError && <p className="mt-1.5 text-center text-[11px] text-rose-600">{searchError}</p>}
+            {searchError && <p className="mt-1.5 text-center text-[11px] text-rose-400">{searchError}</p>}
           </form>
         </section>
 
         {/* Paper check */}
-        <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
-          <div className="border-b border-slate-100 px-5 py-3.5">
-            <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-              <FileText className="h-4 w-4 text-emerald-600" /> Paper check
+        <section className="rounded-3xl border border-white/10 bg-slate-900/70 shadow-xl shadow-indigo-950/50 backdrop-blur">
+          <div className="border-b border-white/10 px-5 py-3.5">
+            <h2 className="flex items-center gap-2 text-sm font-bold text-white">
+              <FileText className="h-4 w-4 text-teal-300" /> Paper check
             </h2>
           </div>
           <div className="p-5">
             <div className="flex flex-wrap items-center gap-2">
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3.5 py-2 text-sm font-medium text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50">
+              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-white/15 px-3.5 py-2 text-sm font-medium text-slate-300 transition hover:border-teal-400/50 hover:bg-teal-400/10 hover:text-teal-200">
                 <Paperclip className="h-4 w-4" /> Upload .docx, .txt or .md
                 <input
                   type="file"
@@ -345,14 +361,14 @@ export function AssistantPage() {
                 value={rubric}
                 onChange={(e) => setRubric(e.target.value)}
                 placeholder="Assignment or rubric (optional)"
-                className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm outline-none focus:border-emerald-400 focus:bg-white"
+                className="min-w-0 flex-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm text-white outline-none placeholder:text-slate-500 focus:border-teal-400/60 focus:bg-white/10"
               />
             </div>
             <textarea
               value={paperText}
               onChange={(e) => setPaperText(e.target.value)}
               placeholder="Paste your paper here, or upload a file above."
-              className="mt-3 min-h-[150px] w-full resize-y rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm leading-relaxed outline-none focus:border-emerald-400 focus:bg-white"
+              className="mt-3 min-h-[170px] w-full resize-y rounded-xl border border-white/10 bg-white/5 p-4 text-sm leading-relaxed text-white outline-none placeholder:text-slate-500 focus:border-teal-400/60 focus:bg-white/10"
             />
 
             {(() => {
@@ -367,9 +383,9 @@ export function AssistantPage() {
                     [s.grade, 'reading grade'],
                     [s.cites, 'citations'],
                   ].map(([v, label]) => (
-                    <div key={label as string} className="rounded-xl bg-slate-50 p-2.5 text-center">
-                      <b className="block font-heading text-base text-slate-900">{v}</b>
-                      <span className="text-[11px] text-slate-500">{label}</span>
+                    <div key={label as string} className="rounded-xl bg-white/5 p-2.5 text-center ring-1 ring-white/10">
+                      <b className="block font-heading text-base text-white">{v}</b>
+                      <span className="text-[11px] text-slate-400">{label}</span>
                     </div>
                   ))}
                 </div>
@@ -379,13 +395,13 @@ export function AssistantPage() {
             <button
               onClick={getFeedback}
               disabled={paperBusy || !paperText.trim()}
-              className="mt-4 w-full rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-emerald-700 disabled:opacity-50"
+              className="mt-4 w-full rounded-xl bg-gradient-to-r from-teal-500 to-emerald-500 px-4 py-3 text-sm font-bold text-slate-950 transition hover:brightness-110 disabled:opacity-50"
             >
               {paperBusy ? 'Reading your paper…' : 'Get detailed feedback'}
             </button>
 
             {feedback && (
-              <pre className="mt-4 max-h-80 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-emerald-100 bg-emerald-50/60 p-4 font-body text-sm leading-relaxed text-slate-800">
+              <pre className="mt-4 max-h-96 overflow-y-auto whitespace-pre-wrap rounded-2xl border border-teal-400/20 bg-teal-400/5 p-4 font-body text-sm leading-relaxed text-slate-100">
                 {feedback}
               </pre>
             )}
@@ -394,13 +410,14 @@ export function AssistantPage() {
       </div>
 
       <div className="mt-6">
-        <ProposalRubric />
+        <ProposalRubric dark />
       </div>
 
-      <p className="mx-auto mt-8 flex max-w-3xl items-center justify-center gap-2 rounded-2xl bg-slate-50 p-4 text-center text-xs leading-relaxed text-slate-500">
+      <p className="mx-auto mt-8 flex max-w-3xl items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 p-4 text-center text-xs leading-relaxed text-slate-400">
         <ShieldQuestion className="h-4 w-4 shrink-0" />
         Every source in a "real sources" result is a genuine page you can open. Read sources yourself before citing.
       </p>
+      </div>
     </div>
   );
 }

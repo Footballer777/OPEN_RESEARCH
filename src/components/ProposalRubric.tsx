@@ -36,7 +36,7 @@ const ADVICE: Record<string, string> = {
   impact: 'Write the two endings: "If the answer is yes, then…; if no, then…". If both endings are uninteresting, rethink the question.',
 };
 
-export function ProposalRubric() {
+export function ProposalRubric({ dark = false }: { dark?: boolean }) {
   const [scores, setScores] = useState<Record<string, number>>({});
   const [proposalTitle, setProposalTitle] = useState('');
 
@@ -63,13 +63,23 @@ export function ProposalRubric() {
           ? { text: 'Close — tighten the weak spots', tone: 'bg-sky-50 text-sky-800 border-sky-200', icon: CheckCircle2 }
           : { text: 'Needs work before submitting', tone: 'bg-amber-50 text-amber-800 border-amber-200', icon: AlertTriangle };
 
+  const panel = dark
+    ? 'rounded-3xl border border-white/10 bg-slate-900/70 shadow-xl shadow-indigo-950/50 backdrop-blur'
+    : 'rounded-3xl border border-slate-200 bg-white shadow-sm';
+  const headingText = dark ? 'text-white' : 'text-slate-900';
+  const subText = dark ? 'text-slate-400' : 'text-slate-500';
+  const cardBg = dark ? 'border-white/10 bg-white/5' : 'border-slate-100 bg-slate-50/60';
+  const inputCls = dark
+    ? 'w-full rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 text-sm text-white outline-none placeholder:text-slate-500 focus:border-teal-400/60 focus:bg-white/10'
+    : 'w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-teal-400 focus:bg-white';
+
   return (
-    <section className="rounded-3xl border border-slate-200 bg-white shadow-sm">
-      <div className="border-b border-slate-100 px-5 py-3.5">
-        <h2 className="flex items-center gap-2 text-sm font-bold text-slate-900">
-          <ClipboardCheck className="h-4 w-4 text-teal-600" /> Proposal self-check rubric
+    <section className={panel}>
+      <div className={`border-b px-5 py-3.5 ${dark ? 'border-white/10' : 'border-slate-100'}`}>
+        <h2 className={`flex items-center gap-2 text-sm font-bold ${headingText}`}>
+          <ClipboardCheck className={`h-4 w-4 ${dark ? 'text-teal-300' : 'text-teal-600'}`} /> Proposal self-check rubric
         </h2>
-        <p className="mt-1 text-xs text-slate-500">
+        <p className={`mt-1 text-xs ${subText}`}>
           Rate each statement honestly before you submit a proposal or start a peer review. Weak scores come with
           concrete fixes.
         </p>
@@ -80,15 +90,15 @@ export function ProposalRubric() {
           value={proposalTitle}
           onChange={(e) => setProposalTitle(e.target.value)}
           placeholder="Proposal title (optional) — e.g. 'Effect of screen timing on sleep quality in teens'"
-          className="w-full rounded-xl border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm outline-none focus:border-teal-400 focus:bg-white"
+          className={inputCls}
         />
 
         <div className="mt-4 space-y-4">
           {CRITERIA.map((c, i) => (
-            <div key={c.id} className="rounded-2xl border border-slate-100 bg-slate-50/60 p-4">
+            <div key={c.id} className={`rounded-2xl border p-4 ${cardBg}`}>
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <p className="text-sm font-semibold text-slate-800">
-                  <span className="mr-1.5 text-slate-400">{i + 1}.</span>
+                <p className={`text-sm font-semibold ${dark ? 'text-slate-100' : 'text-slate-800'}`}>
+                  <span className={`mr-1.5 ${dark ? 'text-slate-500' : 'text-slate-400'}`}>{i + 1}.</span>
                   {c.label}
                 </p>
                 {scores[c.id] !== undefined && (
@@ -97,7 +107,7 @@ export function ProposalRubric() {
                   </span>
                 )}
               </div>
-              <p className="mt-1 text-xs text-slate-500">{c.hint}</p>
+              <p className={`mt-1 text-xs ${subText}`}>{c.hint}</p>
               <div className="mt-2.5 flex flex-wrap gap-1.5">
                 {SCALE.map((s) => (
                   <button
@@ -105,8 +115,12 @@ export function ProposalRubric() {
                     onClick={() => setScores((prev) => ({ ...prev, [c.id]: s.value }))}
                     className={`rounded-full border px-3 py-1 text-xs font-medium transition ${
                       scores[c.id] === s.value
-                        ? 'border-transparent bg-slate-900 text-white'
-                        : 'border-slate-200 bg-white text-slate-500 hover:border-slate-400 hover:text-slate-800'
+                        ? dark
+                          ? 'border-transparent bg-teal-400 text-slate-950'
+                          : 'border-transparent bg-slate-900 text-white'
+                        : dark
+                          ? 'border-white/15 bg-transparent text-slate-400 hover:border-teal-400/50 hover:text-teal-200'
+                          : 'border-slate-200 bg-white text-slate-500 hover:border-slate-400 hover:text-slate-800'
                     }`}
                   >
                     {s.label}
@@ -118,14 +132,14 @@ export function ProposalRubric() {
         </div>
 
         {answered > 0 && (
-          <div className="mt-5 rounded-2xl border border-slate-200 p-5">
+          <div className={`mt-5 rounded-2xl border p-5 ${dark ? 'border-white/10 bg-white/5' : 'border-slate-200'}`}>
             <div className="flex items-center justify-between">
-              <span className="text-sm font-semibold text-slate-700">
+              <span className={`text-sm font-semibold ${dark ? 'text-slate-200' : 'text-slate-700'}`}>
                 {proposalTitle.trim() || 'Your proposal'}
               </span>
-              <span className="font-heading text-xl font-black text-slate-900">{pct}%</span>
+              <span className={`font-heading text-xl font-black ${dark ? 'text-white' : 'text-slate-900'}`}>{pct}%</span>
             </div>
-            <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-100">
+            <div className={`mt-2 h-2 overflow-hidden rounded-full ${dark ? 'bg-white/10' : 'bg-slate-100'}`}>
               <div
                 className={`h-full rounded-full transition-all duration-500 ${
                   pct >= 85 ? 'bg-emerald-500' : pct >= 60 ? 'bg-sky-500' : 'bg-amber-500'
@@ -141,11 +155,11 @@ export function ProposalRubric() {
 
             {weakest.length > 0 && (
               <div className="mt-4">
-                <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Fix these first</p>
+                <p className={`text-xs font-bold uppercase tracking-wider ${dark ? 'text-slate-500' : 'text-slate-400'}`}>Fix these first</p>
                 <ul className="mt-2 space-y-2.5">
                   {weakest.map((c) => (
-                    <li key={c.id} className="text-sm leading-relaxed text-slate-700">
-                      <span className="font-semibold text-slate-900">{c.label}:</span> {ADVICE[c.id]}
+                    <li key={c.id} className={`text-sm leading-relaxed ${dark ? 'text-slate-200' : 'text-slate-700'}`}>
+                      <span className={`font-semibold ${dark ? 'text-white' : 'text-slate-900'}`}>{c.label}:</span> {ADVICE[c.id]}
                     </li>
                   ))}
                 </ul>
@@ -160,7 +174,7 @@ export function ProposalRubric() {
               setScores({});
               setProposalTitle('');
             }}
-            className="mt-4 flex items-center gap-1.5 text-xs font-medium text-slate-400 transition hover:text-rose-500"
+            className={`mt-4 flex items-center gap-1.5 text-xs font-medium transition ${dark ? 'text-slate-500 hover:text-rose-400' : 'text-slate-400 hover:text-rose-500'}`}
           >
             <RotateCcw className="h-3.5 w-3.5" /> Reset rubric
           </button>
